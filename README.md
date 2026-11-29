@@ -11,6 +11,7 @@ The DGX command for M1 is in `docs/M1.md`. M2 (`docs/M2.md`) has two: `Mjlab-Nav
 R7 (`docs/R7.md`) is `Mjlab-Nav-Ours-MicroDuck`: the deploy task over a pool of robotics-lab's own challenge scenes (one family held
 out) with the navigator's reflex and cliff stop in the loop, each intervention costing reward.
 M2d (`docs/M2D.md`) is `Mjlab-Nav-Deploy-Room-MicroDuck`: the deploy task with a room of four resizable wall slots round each scene, so that training sees the far walls the navigator's rooms have.
+M2e and M2f (`docs/M2EF.md`) split M2b's two changes against M2a, one each: `Mjlab-Nav-10Hz-MicroDuck` (the 10 Hz rate only) and `Mjlab-Nav-NoLateral-MicroDuck` (no lateral only), a 2x2 with M2a and M2b.
 
 ## Where it comes from
 
