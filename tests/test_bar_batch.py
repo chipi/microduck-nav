@@ -67,6 +67,16 @@ def test_arms_run_in_order_write_whole_results_and_a_rerun_skips_the_done_ones(r
     assert "z: done before, skipped" in lines and "m: start" in lines
 
 
+def test_an_arm_that_fails_in_its_process_stops_the_plan_and_keeps_the_arms_before_it(root, walker_path):
+    """Each arm runs in its own process (its GPU memory freed when it ends); a failure there is exit 1, not a crash of the batch."""
+    (root / "logs/rsl_rl/x/run/model_7.onnx.json").write_text(json.dumps({"task": "Mjlab-Nav-10Hz-MicroDuck"}))  # run_arm refuses it
+    plan = write_plan(root, [{"name": "z", "task": FULL, "num_envs": 2, "seed": 1, "max_steps": 6}, model_arm(root), {"name": "after", "task": FULL, "num_envs": 2, "max_steps": 6}])
+    out, lines = root / "out", []
+    assert bar_batch.run_plan(str(plan), "cpu", out, root=root, log=lines.append) == 1
+    assert (out / "t" / "z.json").exists() and not (out / "t" / "m.json").exists() and not (out / "t" / "after.json").exists()
+    assert any(line.startswith("m: failed (exit 1)") for line in lines), lines
+
+
 def test_the_dgx_stacks_arguments_are_accepted(monkeypatch):
     seen = {}
     monkeypatch.setattr(bar_batch, "run_plan", lambda plan, device, out, log: seen.update(plan=plan, device=device) or 0)

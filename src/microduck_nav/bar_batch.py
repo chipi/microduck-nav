@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import multiprocessing
 import sys
 import time
 from dataclasses import fields
@@ -61,7 +62,17 @@ def check_checkpoints(plan: dict, root: Path) -> list[str]:
     return problems
 
 
-def run_plan(plan_name: str, device: str, out_root: Path, root: Path = ROOT, plans: Path = PLANS, log=print) -> int:
+def _run_one(spec: dict, max_steps, name: str, plan_name: str, target: str) -> None:
+    """One arm, in its own process: what the arm allocated on the GPU is freed when the process ends (2026-11-30: the 23rd arm of
+    step2 ran out of device memory in one long process)."""
+    result = bar.run_arm(bar.Arm(**spec), max_steps, log=lambda s: print(f"{name}: {s}", flush=True))
+    result["plan"] = {"name": plan_name, "arm": name}
+    tmp = Path(target).with_suffix(".tmp")
+    tmp.write_text(json.dumps(result, indent=1))
+    tmp.replace(target)
+
+
+def run_plan(plan_name: str, device: str, out_root: Path, root: Path = ROOT, plans: Path = PLANS, log=print, isolate: bool = True) -> int:
     plan = load_plan(plan_name, plans)
     problems = check_checkpoints(plan, root)
     if problems:
@@ -80,15 +91,20 @@ def run_plan(plan_name: str, device: str, out_root: Path, root: Path = ROOT, pla
             continue
         spec = {k: v for k, v in a.items() if k in ARM_KEYS}
         spec["policy"] = resolve(spec.get("policy", bar.ZERO), root)
-        arm = bar.Arm(**spec, device=device)
+        spec["device"] = device
         t0 = time.time()
         log(f"{a['name']}: start")
-        result = bar.run_arm(arm, a.get("max_steps"), log=lambda s, n=a["name"]: log(f"{n}: {s}"))
-        result["plan"] = {"name": plan["name"], "arm": a["name"]}
-        tmp = target.with_suffix(".tmp")
-        tmp.write_text(json.dumps(result, indent=1))
-        tmp.replace(target)
-        results.append(result)
+        args = (spec, a.get("max_steps"), a["name"], plan["name"], str(target))
+        if isolate:
+            proc = multiprocessing.get_context("spawn").Process(target=_run_one, args=args)
+            proc.start()
+            proc.join()
+            if proc.exitcode != 0 or not target.exists():
+                log(f"{a['name']}: failed (exit {proc.exitcode}); the arms before it are kept, a rerun starts here")
+                return 1
+        else:
+            _run_one(*args)
+        results.append(json.loads(target.read_text()))
         log(f"{a['name']}: {time.time() - t0:.0f} s")
     log(bar.table(results))
     log(f"plan {plan['name']}: all {len(results)} arms in {out}, {time.time() - started:.0f} s this run")
