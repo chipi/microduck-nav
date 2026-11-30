@@ -125,7 +125,8 @@ pairs (A only, B only) for `reached`, `reached_in_train_s`, `collided`, `fell`, 
 ## On the DGX: `bar-batch`
 
 `bar-batch <plan>` runs a committed plan (`plans/bar/<plan>.json`: named arms, each with its task, checkpoint, conditions, `num_envs`,
-`seed`, `episode_s`) one arm after another in one process, on CUDA when there is one. It fits the DGX training stack as an entry
+`seed`, `episode_s`) one arm after another, each in its own spawned process (the 23rd arm of step 2 ran out of device memory in one long
+process, 2026-11-30), on CUDA when there is one. It fits the DGX training stack as an entry
 (agentic-ai-homelab `infra/robotics/microduck/docker-compose.yml` runs `uv run <entry> <task> --env.scene.num-envs N --agent.logger L
 <args>`): `ROBOTICS_TRAIN_ENTRY=bar-batch`, `ROBOTICS_TASK=<plan>`; the two flags are accepted and not used. A checkpoint is named by its
 path in the checkout (`logs/rsl_rl/<experiment>/<run>/model_N.onnx`, where training left it) and its sha256, taken from the local copy the
@@ -134,8 +135,11 @@ Each arm's result is written whole to `logs/bar/<plan>/<arm>.json` when it ends;
 stack's timeout resumes. `tests/test_bar_batch.py` covers the refusal, the resume and the stack's arguments, and checks the committed
 plans' hashes against `/work/microduck-nav-runs` where the copies are present.
 
-The GPU path is not tested here (this workstation has none): the scene draws on CUDA are not the CPU's (another generator), so CPU and
-GPU arms are never paired with each other, and a plan's `check_*` arms repeat a CPU run on the device to compare outcome rates.
+The GPU path ran on the DGX on 2026-11-30 (step 2: 27 arms at `d4e812d` and `0d65b35`, `/work/microduck-nav-runs/bar/step2-rerun/`); this
+workstation has no GPU, so the tests cover the CPU path only. The scene draws on CUDA are not the CPU's (another generator), so CPU and
+GPU arms are never paired with each other, and a plan's `check_*` arms repeat a CPU run on the device to compare outcome rates. The GPU is
+not deterministic: two runs of one arm differ in every trajectory and in the outcome of 28 of 2048 environments (the brake arm,
+robotics-evals R5-PREREGISTRATION section 13), so a rerun is not a replica.
 
 ## Cost
 
@@ -176,6 +180,6 @@ the same per-step figure gives about 2.3 h per 512-env arm, also not run.
   the walker's and the sensor's own randomness, so a re-run at another seed can move a verdict; the sign test counts discordant scenes only.
 - One episode per environment, so `num_envs` is the sample size; 512 envs gives a 95 % half-width of about 4 percentage points on a rate near 50 %,
   and the exact test needs enough discordant pairs to reach small p.
-- Nothing ran on a GPU; `--device cuda` is passed to mjlab and the policy output is moved to it, untested.
+- The GPU path is not covered by the tests (no GPU here); it ran once, on the DGX (above).
 - The pool task (`Mjlab-Nav-Ours-MicroDuck`) and the room task are accepted by the harness and covered only by the env-cfg diff test and the
   scene draws of the 50 Hz and deploy tasks; no episode was run on them.
