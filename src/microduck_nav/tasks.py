@@ -30,6 +30,8 @@ _DEPLOY_ROOM = NavOptions(policy_decimation=DEPLOY_DECIMATION, lateral_limit=0.0
 _TEN_HZ = NavOptions(policy_decimation=DEPLOY_DECIMATION)
 _NO_LATERAL = NavOptions(lateral_limit=0.0)
 
+TASK_OPTIONS: dict[str, NavOptions] = {}  # what each task id fixes, for bar.py to rebuild a task's env with a deployment condition changed
+
 for _task, _opts, _name in (
     (FULL, NavOptions(), "microduck_nav"),
     (ONE_WALL, _ONE_WALL, "microduck_nav_one_wall"),
@@ -39,6 +41,7 @@ for _task, _opts, _name in (
     (TEN_HZ, _TEN_HZ, "microduck_nav_10hz"),
     (NO_LATERAL, _NO_LATERAL, "microduck_nav_nolateral"),
 ):
+    TASK_OPTIONS[_task] = _opts
     register_mjlab_task(
         task_id=_task,
         env_cfg=make_nav_env_cfg(_opts),

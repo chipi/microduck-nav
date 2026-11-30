@@ -39,6 +39,7 @@ This repository is Apache-2.0 (`LICENSE`); `NOTICE` and `licenses/` carry the no
 | `src/microduck_nav/nav_math.py`, `rewards.py`, `terminations.py`, `observations.py` | C6 | NVIDIA's reward maths ported, contact termination, the 1343-wide actor observation |
 | `src/microduck_nav/env_cfg.py`, `rl_cfg.py`, `tasks.py` | C6 | the task, the PPO config (Beta head, gamma 0.998), the registration |
 | `src/microduck_nav/train_check.py` | C7 | runs the real `train` command on CPU and checks its outputs |
+| `src/microduck_nav/bar.py` | `docs/BAR.md` | the recipe bar: trained policies and a zero-residual arm in the training scenes, paired episodes under deployment conditions (`bar run`, `bar compare`) |
 | `src/microduck_nav/replay.py` | M1 | replays an exported policy on the one-wall task and reports whether it stops |
 
 ## Run

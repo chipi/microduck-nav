@@ -50,6 +50,7 @@ class NavigationActionCfg(ActionTermCfg):
     max_age: float = 0.25
     max_lateral_ratio: float = 0.35
     policy_decimation: int = 1  # walker steps per policy action; 1 is the 50 Hz of NVIDIA's recipe, 5 the navigator's 10 Hz
+    deploy_hold: int = 1  # deploy only (bar.py): the command is formed every this many walker steps and held, the observation stays 50 Hz; needs policy_decimation 1
     rate_scale: tuple[float, float, float] = (0.35, 0.12, 0.75)  # command_rate's normaliser; not the limits, which may be 0
     guards: bool = False  # the navigator's reflex and cliff stop between the command and the walker (guards.py): on for the R7 tasks
 
@@ -72,9 +73,17 @@ class NavigationAction(ActionTerm):
         self.decimation = cfg.policy_decimation
         if self.decimation < 1:
             raise ValueError(f"policy_decimation must be at least 1, got {self.decimation}")
+        self.hold = cfg.deploy_hold
+        if self.hold < 1:
+            raise ValueError(f"deploy_hold must be at least 1, got {self.hold}")
+        if self.hold > 1 and self.decimation > 1:
+            raise ValueError(f"deploy_hold {self.hold} needs policy_decimation 1, got {self.decimation}: one of the two holds the action")
+        # a tick is the steps one action is held for: policy_decimation (a model trained at 10 Hz, its observation one entry per tick) or
+        # deploy_hold (a 50 Hz-trained model run at the navigator's tick, its observation unchanged); at most one is above 1
+        self.period = max(self.decimation, self.hold)
         # the residual runs once per policy tick, so its slew moves a tick's worth: the navigator's ResidualCommand(dt = tick_s)
         self.residual = ResidualCommand(
-            self.num_envs, env.step_dt * self.decimation, cfg.limits, cfg.slew, cfg.max_age, cfg.max_lateral_ratio, self.device
+            self.num_envs, env.step_dt * self.period, cfg.limits, cfg.slew, cfg.max_age, cfg.max_lateral_ratio, self.device
         )
         self._limits = torch.tensor(cfg.rate_scale, device=self.device)
         self._phase = 0
@@ -111,14 +120,14 @@ class NavigationAction(ActionTerm):
 
     @property
     def at_tick(self) -> bool:
-        """True when the walker step just taken completed a policy tick, so the policy reads its observation next."""
+        """True when the walker step just taken completed a policy tick (decimation or deploy_hold steps), so the policy reads its observation next."""
         return self._phase == 0
 
     @torch.no_grad()
     def process_actions(self, actions: torch.Tensor) -> None:
         env = self._env
         self.previous_velocity_commands.copy_(self.residual.previous)
-        if self._phase == 0:  # a policy tick: take the action and form the command; the next decimation - 1 steps hold both
+        if self._phase == 0:  # a policy tick: take the action and form the command; the next period - 1 steps hold both
             self._raw[:] = actions
             requested = env.command_manager.get_command(COMMAND)
             sensor = env.scene[SENSOR]
@@ -128,7 +137,7 @@ class NavigationAction(ActionTerm):
         elif self.guards is not None:
             for flag in (self.guard_event, self.guard_reflex, self.guard_cliff):
                 flag.zero_()  # an intervention is one tick's: the held steps of the tick do not pay again
-        self._phase = (self._phase + 1) % self.decimation
+        self._phase = (self._phase + 1) % self.period
         command = self._command
         proprio = env.obs_buf[WALKER_GROUP]
         walker_out = self.walker(self.walker_observation(proprio.float(), command))

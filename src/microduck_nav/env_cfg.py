@@ -75,6 +75,7 @@ class NavOptions:
     walker_onnx: str | None = None
     collision_threshold: float = 0.1
     policy_decimation: int = 1  # walker steps per policy action: 1 is 50 Hz, 5 the navigator's 10 Hz
+    deploy_hold: int = 1  # deploy only (bar.py): form the command every this many walker steps and hold it; the observation stays as policy_decimation says, which must be 1
     lateral_limit: float = 0.12  # the residual's lateral bound [m/s]; 0 sends no lateral, as the duck navigator does
     pool: bool = False  # R7a: the scenes come from a lab-scenarios pool file, not NVIDIA's layouts
     pool_file: str | None = None  # the file: None is $MICRODUCK_POOL, else data/pools/ours-v1.jsonl of this checkout
@@ -182,6 +183,8 @@ def make_nav_env_cfg(opts: NavOptions | None = None, play: bool = False) -> Mana
     cfg.scene.env_spacing = ENV_SPACING
     if opts.room and opts.pool:
         raise ValueError("a room is NVIDIA's layouts' (the pool's scenes bring their own walls)")
+    if opts.deploy_hold < 1 or (opts.deploy_hold > 1 and opts.policy_decimation > 1):
+        raise ValueError(f"deploy_hold {opts.deploy_hold} needs policy_decimation 1, got {opts.policy_decimation}")
     slots = pool_slot_entities(opts.pool_slots) if opts.pool else {**slot_entities(), **(room_slot_entities() if opts.room else {})}
     cfg.scene.entities = {**cfg.scene.entities, **slots}
     cfg.scene.sensors = _sensors(cfg, opts, cfg.decimation)
@@ -196,6 +199,7 @@ def make_nav_env_cfg(opts: NavOptions | None = None, play: bool = False) -> Mana
             walker_onnx=opts.walker_onnx,
             limits=(0.35, opts.lateral_limit, 0.75),
             policy_decimation=opts.policy_decimation,
+            deploy_hold=opts.deploy_hold,
             guards=opts.guards,
         )
     }
