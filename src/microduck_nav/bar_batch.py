@@ -36,20 +36,20 @@ def load_plan(name: str, plans: Path = PLANS) -> dict:
         unknown = set(a) - ARM_KEYS - {"name", "sha256", "max_steps"}
         if unknown:
             raise ValueError(f"{path}: arm {a['name']}: unknown keys {sorted(unknown)}")
-        if a.get("policy", bar.ZERO) != bar.ZERO and not a.get("sha256"):
+        if a.get("policy", bar.ZERO) not in bar.CONSTANT and not a.get("sha256"):
             raise ValueError(f"{path}: arm {a['name']}: a checkpoint needs its sha256")
     return plan
 
 
 def resolve(policy: str, root: Path) -> str:
-    return policy if policy == bar.ZERO or Path(policy).is_absolute() else str(root / policy)
+    return policy if policy in bar.CONSTANT or Path(policy).is_absolute() else str(root / policy)
 
 
 def check_checkpoints(plan: dict, root: Path) -> list[str]:
     """Every problem with the plan's checkpoints on this machine: missing, or not the file the plan names (sha256)."""
     problems, seen = [], {}
     for a in plan["arms"]:
-        if a.get("policy", bar.ZERO) == bar.ZERO:
+        if a.get("policy", bar.ZERO) in bar.CONSTANT:
             continue
         path = Path(resolve(a["policy"], root))
         if not path.exists():

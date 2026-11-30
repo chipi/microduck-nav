@@ -41,6 +41,8 @@ from microduck_nav import nav_math
 
 SCHEMA = "bar-v1"
 ZERO = "zero"
+BRAKE = "brake"
+CONSTANT = (ZERO, BRAKE)  # policies with no checkpoint
 STAND_M = 0.10  # robotics-lab .claude/skills/challenge-batch/scripts/batch_scores.py:40: the pose never got this far from where it started
 NO_PROGRESS_S = 5.0  # this harness's window (robotics-lab's navigator uses 15 s and 0.10 m, run.py:48-49, for its own stall)
 NO_PROGRESS_M = 0.05
@@ -55,7 +57,7 @@ class Arm:
     """What is run: the policy, its training task and the deployment conditions. `lateral` and `guards` None mean as the task trains."""
 
     task: str
-    policy: str = ZERO  # a model_N.onnx or model_N.pt, or "zero"
+    policy: str = ZERO  # a model_N.onnx or model_N.pt, "zero" or "brake"
     hold: int = 1
     lateral: float | None = None  # 0.0 sends no lateral, as the navigator does; None keeps the task's own limit
     guards: bool | None = None
@@ -64,6 +66,7 @@ class Arm:
     device: str = "cpu"
     backend: str = "auto"  # "auto": torch when the .pt is there, else onnxruntime; "torch"; "onnx"
     episode_s: float | None = None  # None keeps the task's 20 s; longer gives the walker's slow pace time to arrive (eval only)
+    room: bool | None = None  # True puts M2d's four walls round every scene (NavOptions.room): far walls as in the lab's rooms
 
 
 def arm_options(arm: Arm):
@@ -80,6 +83,8 @@ def arm_options(arm: Arm):
         changes["lateral_limit"] = arm.lateral
     if arm.guards is not None:
         changes["guards"] = arm.guards
+    if arm.room is not None:
+        changes["room"] = arm.room
     return replace(opts, **changes)
 
 
@@ -150,6 +155,17 @@ class ZeroPolicy:
         return torch.zeros(obs.shape[0], 3, device=obs.device)
 
 
+class BrakePolicy:
+    """Full brake on every tick, (-1, 0, 0): forward speed to zero. The harness's own negative control: it must never arrive."""
+
+    backend = BRAKE
+
+    def __call__(self, obs: torch.Tensor) -> torch.Tensor:
+        out = torch.zeros(obs.shape[0], 3, device=obs.device)
+        out[:, 0] = -1.0
+        return out
+
+
 class TorchPolicy:
     """The .pt actor with its normaliser, deterministic as the ONNX export is (rsl_rl `as_onnx`: normaliser, MLP, the Beta head's mean),
     run on a whole batch in one call."""
@@ -197,6 +213,8 @@ def load_policy(policy: str, backend: str = "auto", check_rows: int = 8):
     """The policy object for an arm. A .onnx with its .pt beside it runs as the .pt in torch, after both agree on a probe batch."""
     if policy == ZERO:
         return ZeroPolicy()
+    if policy == BRAKE:
+        return BrakePolicy()
     path = Path(policy).expanduser()
     if not path.exists():
         raise FileNotFoundError(path)
@@ -232,14 +250,14 @@ def git_state() -> dict:
 
 
 def arm_record(arm: Arm, opts, policy_obj, hash_: str, nav) -> dict:
-    path = None if arm.policy == ZERO else Path(arm.policy).expanduser().resolve()
+    path = None if arm.policy in CONSTANT else Path(arm.policy).expanduser().resolve()
     walker = walker_path()
     return {
         "task": arm.task, "policy": arm.policy if path is None else str(path), "policy_sha256": None if path is None else sha256_of(path),
         "backend": policy_obj.backend, "hold": arm.hold, "lateral": "trained" if arm.lateral is None else arm.lateral,
         "guards": "trained" if arm.guards is None else arm.guards, "resolved": {
             "policy_decimation": opts.policy_decimation, "deploy_hold": opts.deploy_hold, "lateral_limit": opts.lateral_limit,
-            "guards": opts.guards, "period_walker_steps": nav.period,
+            "guards": opts.guards, "room": opts.room, "period_walker_steps": nav.period,
         },
         "episode_s": arm.episode_s, "train_episode_s": TRAIN_EPISODE_S, "num_envs": arm.num_envs, "seed": arm.seed, "device": arm.device, "microduck_nav": git_state(),
         "walker_sha256": sha256_of(walker) if walker.exists() else None,
@@ -250,7 +268,7 @@ def run_arm(arm: Arm, max_steps: int | None = None, allow_task_mismatch: bool = 
     """Runs the arm; returns {schema, arm, scene_hash, summary, envs, wall_s}. `max_steps` cuts the episodes short (smoke runs: an
     environment still going then is `unfinished`, and none of the outcomes below is its)."""
     opts = arm_options(arm)  # fails before the policy and the env are built
-    if arm.policy != ZERO:
+    if arm.policy not in CONSTANT:
         declared = declared_task(Path(arm.policy).expanduser())
         if declared is not None and declared != arm.task and not allow_task_mismatch:
             raise ValueError(f"{arm.policy} was trained on {declared}, not {arm.task} (allow_task_mismatch to run it anyway)")
@@ -401,8 +419,8 @@ def table(results: list[dict]) -> str:
     for r in results:
         a, s = r["arm"], r["summary"]
         lat = a["lateral"] if a["lateral"] == "trained" else f"{a['lateral']:g}"
-        name = f"{Path(a['policy']).parent.name[:10]}/{Path(a['policy']).name}" if a["policy"] != ZERO else ZERO
-        label = f"{short_task(a['task'])} {name} h{a['hold']} l={lat} g={a['guards']}"
+        name = f"{Path(a['policy']).parent.name[:10]}/{Path(a['policy']).name}" if a["policy"] not in CONSTANT else a["policy"]
+        label = f"{short_task(a['task'])} {name} h{a['hold']} l={lat} g={a['guards']}{' room' if a.get('resolved', {}).get('room') else ''}"
         rows.append(
             f"{label[:44]:<44} {s['n']:>4} {s['reached']:>6} {s.get('reached_in_train_s', '-'):>5} {s['collided']:>5} {s['fell']:>5} {s['timed_out']:>5} {s['out_of_field']:>4} "
             f"{s['stand_still']:>5} {s['no_progress']:>5} {s['mean_time_s']:>7.2f} {s['mean_under_floor_share']:>6.3f} {s['mean_guard_share']:>6.3f}"

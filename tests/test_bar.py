@@ -1,6 +1,7 @@
 """The recipe bar harness (docs/BAR.md): the deploy-only hold, paired scenes, batched inference equal to the ONNX, outcome bookkeeping."""
 
 import json
+from dataclasses import replace
 import math
 
 import numpy as np
@@ -229,6 +230,30 @@ def test_a_zero_arm_in_the_open_over_a_whole_episode_times_out_and_reached_agree
         assert r["final_goal_dist"] <= 0.25 if r["reached"] else r["final_goal_dist"] > 0.19, r
         assert not (r["reached"] and r["no_progress"]), r
     assert result["summary"]["reached"] >= 1, result["summary"]
+
+
+def test_the_brake_arm_never_arrives_and_stands(walker_path):
+    """The harness's own negative control: full brake every tick, in the open field where the zero arm arrives."""
+    def open_field(cfg):
+        cfg.events["obstacle_field"].params["layout"] = "open"
+        cfg.commands["twist"].speed_range = (0.35, 0.35)
+
+    result = bar.run_arm(Arm(FULL, bar.BRAKE, num_envs=4, seed=2), max_steps=400, edit=open_field)
+    assert result["arm"]["backend"] == bar.BRAKE and result["arm"]["policy_sha256"] is None
+    for r in result["envs"]:
+        assert not r["reached"] and r["stand_still"] and r["under_floor_share"] == 0.0, r
+
+
+def test_room_puts_walls_round_the_scene_and_only_that(walker_path):
+    base, room = arm_options(Arm(FULL)), arm_options(Arm(FULL, room=True))
+    assert room.room and not base.room and replace(room, room=False) == base
+    env = build_env(Arm(FULL, room=True, num_envs=2, seed=1))
+    try:
+        from microduck_nav.obstacles import room_slot_names
+
+        assert set(room_slot_names()) <= set(env.scene.entities)
+    finally:
+        env.close()
 
 
 def test_a_longer_episode_keeps_the_scene_and_its_first_20_s_give_the_training_verdict(walker_path):

@@ -10,7 +10,8 @@ when robotics-lab's navigator runs it at its 0.1 s tick. It is a measurement too
 | Field | Values | Meaning |
 | --- | --- | --- |
 | `task` | a navigation task id | the task the policy was trained on: it decides the observation layout and `policy_decimation` |
-| `policy` | `model_N.onnx`, `model_N.pt`, or `zero` | `zero` is a zero residual action: the request, limited and slewed like any other |
+| `policy` | `model_N.onnx`, `model_N.pt`, `zero` or `brake` | `zero` is a zero residual action: the request, limited and slewed like any other; `brake` is (-1, 0, 0) every tick, the harness's own negative control (it must never arrive) |
+| `room` | none or true | true puts M2d's four walls round every scene (`NavOptions.room`, `docs/M2D.md`): far walls as in the lab's rooms; scenes differ from the open ones, so room arms pair only with room arms |
 | `hold` | 1 or 5 | walker steps one command is held for (below); 5 needs a 50 Hz-trained task |
 | `lateral` | `trained` or 0 | the task's lateral limit, or none (the navigator sends no lateral velocity) |
 | `guards` | `trained`, `on`, `off` | the navigator's reflex and cliff stop between the command and the walker (`guards.py`); `trained` is the task's own setting |

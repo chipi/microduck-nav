@@ -85,7 +85,7 @@ def test_the_committed_plans_load_and_name_the_local_checkpoints_where_they_are_
         plan = bar_batch.load_plan(str(path))
         for a in plan["arms"]:
             bar.arm_options(bar.Arm(**{k: v for k, v in a.items() if k in bar_batch.ARM_KEYS}))
-            if a.get("policy", bar.ZERO) == bar.ZERO:
+            if a.get("policy", bar.ZERO) in bar.CONSTANT:
                 continue
             parts = Path(a["policy"]).parts  # logs/rsl_rl/<experiment>/<run>/model_N.onnx
             local = [p for p in runs.glob(f"*/{parts[3]}/{parts[4]}")] if runs.exists() else []
