@@ -12,6 +12,7 @@ OURS = "Mjlab-Nav-Ours-MicroDuck"
 DEPLOY_ROOM = "Mjlab-Nav-Deploy-Room-MicroDuck"
 TEN_HZ = "Mjlab-Nav-10Hz-MicroDuck"
 NO_LATERAL = "Mjlab-Nav-NoLateral-MicroDuck"
+TEN_HZ_LONG = "Mjlab-Nav-10Hz-Long-MicroDuck"
 
 # Milestone M1: one wall across the approach, no impairments.
 _ONE_WALL = NavOptions(layout="one_wall", impairments=False)
@@ -29,6 +30,7 @@ _DEPLOY_ROOM = NavOptions(policy_decimation=DEPLOY_DECIMATION, lateral_limit=0.0
 # M2e and M2f (docs/M2EF.md) split the deploy task's two changes against the full task, one each: the rate only, and the lateral only.
 _TEN_HZ = NavOptions(policy_decimation=DEPLOY_DECIMATION)
 _NO_LATERAL = NavOptions(lateral_limit=0.0)
+_TEN_HZ_LONG = NavOptions(policy_decimation=DEPLOY_DECIMATION, episode_s=60.0)
 
 TASK_OPTIONS: dict[str, NavOptions] = {}  # what each task id fixes, for bar.py to rebuild a task's env with a deployment condition changed
 
@@ -40,6 +42,7 @@ for _task, _opts, _name in (
     (DEPLOY_ROOM, _DEPLOY_ROOM, "microduck_nav_deploy_room"),
     (TEN_HZ, _TEN_HZ, "microduck_nav_10hz"),
     (NO_LATERAL, _NO_LATERAL, "microduck_nav_nolateral"),
+    (TEN_HZ_LONG, _TEN_HZ_LONG, "microduck_nav_10hz_long"),
 ):
     TASK_OPTIONS[_task] = _opts
     register_mjlab_task(

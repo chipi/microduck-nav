@@ -49,7 +49,6 @@ NO_PROGRESS_S = 5.0  # this harness's window (robotics-lab's navigator uses 15 s
 NO_PROGRESS_M = 0.05
 WALKER_MIN_SPEED = 0.2  # m/s: Pollen's walker does not walk below this (commands.py, docs/CHECKS.md C3)
 GOAL_REWARD = "goal_arrival"
-TRAIN_EPISODE_S = 20.0  # env_cfg.py make_nav_env_cfg: the training episode; `reached_in_train_s` reads a longer run at this time
 OUTCOMES = ("reached", "collided", "fell", "timed_out", "out_of_field", "other_terminated", "stand_still", "no_progress")
 
 
@@ -66,7 +65,7 @@ class Arm:
     seed: int = 0
     device: str = "cpu"
     backend: str = "auto"  # "auto": torch when the .pt is there, else onnxruntime; "torch"; "onnx"
-    episode_s: float | None = None  # None keeps the task's 20 s; longer gives the walker's slow pace time to arrive (eval only)
+    episode_s: float | None = None  # None keeps the task's own (NavOptions.episode_s); longer gives the walker's slow pace time to arrive (eval only)
     room: bool | None = None  # True puts M2d's four walls round every scene (NavOptions.room): far walls as in the lab's rooms
     trace: list[int] | None = None  # environments whose every walker step is recorded (`trace` in the result): what moved them
 
@@ -252,6 +251,11 @@ def load_policy(policy: str, backend: str = "auto", check_rows: int = 8):
 # one arm ------------------------------------------------------------------------------------------------------------------------------
 
 
+def train_episode_s(opts) -> float:
+    """The task's training episode (NavOptions.episode_s); `reached_in_train_s` reads a longer run at this time."""
+    return opts.episode_s
+
+
 def git_state(here: Path | None = None) -> dict:
     """Untracked files do not count: a run writes its own (logs/, MUJOCO_LOG.TXT), and every step2 arm said dirty for them alone."""
     here = here or Path(__file__).resolve().parent
@@ -272,7 +276,7 @@ def arm_record(arm: Arm, opts, policy_obj, hash_: str, nav) -> dict:
             "policy_decimation": opts.policy_decimation, "deploy_hold": opts.deploy_hold, "lateral_limit": opts.lateral_limit,
             "guards": opts.guards, "room": opts.room, "period_walker_steps": nav.period,
         },
-        "episode_s": arm.episode_s, "trace": list(arm.trace) if arm.trace else None, "train_episode_s": TRAIN_EPISODE_S, "num_envs": arm.num_envs, "seed": arm.seed, "device": arm.device, "microduck_nav": git_state(),
+        "episode_s": arm.episode_s, "trace": list(arm.trace) if arm.trace else None, "train_episode_s": train_episode_s(opts), "num_envs": arm.num_envs, "seed": arm.seed, "device": arm.device, "microduck_nav": git_state(),
         "walker_sha256": sha256_of(walker) if walker.exists() else None,
     }
 
@@ -378,7 +382,7 @@ def _run(arm: Arm, opts, env, policy, max_steps: int | None, started: float, log
     early = goal_dist[(valid_steps - window).clamp_min(0), torch.arange(n, device=dev)]
     flag = {k: v.cpu() for k, v in flags.items()}
     reached = paid.cpu()  # at the cut, for an unfinished environment
-    train_steps = int(round(TRAIN_EPISODE_S / step_dt))
+    train_steps = int(round(train_episode_s(opts) / step_dt))
     arrived_at, revoked_at = arrived_at.cpu(), revoked_at.cpu()
     # rows past an episode's end repeat its last counted distance; rows past the loop's last step were never written (zeros)
     rows = torch.arange(goal_dist.shape[0], device=dev)[:, None]
@@ -556,7 +560,7 @@ def main(argv=None) -> int:
     r.add_argument("--seed", type=int, default=0)
     r.add_argument("--device", default="cpu")
     r.add_argument("--backend", choices=("auto", "torch", "onnx"), default="auto")
-    r.add_argument("--episode-s", type=float, default=None, help="episode length in seconds (default: the task's 20 s)")
+    r.add_argument("--episode-s", type=float, default=None, help="episode length in seconds (default: the task's own)")
     r.add_argument("--max-steps", type=int, default=None, help="cut the episodes after this many walker steps (smoke runs only)")
     r.add_argument("--allow-task-mismatch", action="store_true", help="run a checkpoint whose recorded task is not --task")
     r.add_argument("--out", type=Path, required=True)

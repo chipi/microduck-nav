@@ -83,6 +83,7 @@ class NavOptions:
     pool_slots: int = POOL_SLOTS  # R7a: boxes a scene can hold; a pool item with more is skipped and counted
     guards: bool = False  # R7b: the navigator's reflex and cliff stop between the command and the walker, and their cost
     room: bool = False  # M2d: four wall slots round each scene, a room (docs/M2D.md); NVIDIA's layouts only, not with the pool
+    episode_s: float = 20.0  # the training episode; M2g: 60 s, where step 2's harness saw 60 to 81 % of the arrivals after 20 s
 
 
 def slot_names(opts: NavOptions) -> tuple[str, ...]:
@@ -176,7 +177,7 @@ def make_nav_env_cfg(opts: NavOptions | None = None, play: bool = False) -> Mana
     import mjlab_microduck.tasks  # noqa: F401  registers Pollen's tasks
 
     cfg = load_env_cfg(BASE_TASK)
-    cfg.episode_length_s = 20.0
+    cfg.episode_length_s = opts.episode_s
     cfg.curriculum = {}
     cfg.metrics = {}
     cfg.scene.num_envs = 4096

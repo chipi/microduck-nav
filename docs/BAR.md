@@ -17,7 +17,7 @@ when robotics-lab's navigator runs it at its 0.1 s tick. It is a measurement too
 | `lateral` | `trained` or 0 | the task's lateral limit, or none (the navigator sends no lateral velocity) |
 | `guards` | `trained`, `on`, `off` | the navigator's reflex and cliff stop between the command and the walker (`guards.py`); `trained` is the task's own setting |
 | `num_envs`, `seed` | | environments (one episode each) and the seed of the scene draws |
-| `episode_s` | none or seconds | the episode's time limit; none keeps the task's 20 s. Eval only (below) |
+| `episode_s` | none or seconds | the episode's time limit; none keeps the task's own (`NavOptions.episode_s`: 20 s, 60 s for M2g's `Mjlab-Nav-10Hz-Long-MicroDuck`). Eval only (below) |
 
 ### `episode_s`: a longer time limit, eval only
 
@@ -71,10 +71,10 @@ those of the step before its last. That step is also not counted in the shares.
 | `reached` | the goal-arrival reward paid and not revoked: a safe entry within `destination_tolerance` 0.2 m of the destination (planar), where safe is not terminated and not out of the field, revoked by a later termination. Tracked from the reward's own event (+) and revoke (-) in `reward_manager._step_reward`, so it is the training's definition, not a copy | `rewards.py:87-110` (`NavigationGoalArrival`), `commands.py:38` (tolerance), `bar.py:305-306` |
 | `collided` | `obstacle_collision` terminated the episode: any robot part touching an obstacle with more than 0.1 N in a physics step | `terminations.py:27-29`, `env_cfg.py:262-266` |
 | `fell` | `fell_over` terminated it (Pollen's term) | `env_cfg.py:260` |
-| `timed_out` | the `time_out` truncation: 20 s, 1000 walker steps, or `episode_s` | `env_cfg.py:259`, `episode_length_s = 20` |
+| `timed_out` | the `time_out` truncation: the task's episode (20 s, 1000 walker steps; 60 s for M2g), or `episode_s` | `env_cfg.py`, `episode_length_s = opts.episode_s` |
 | `arrived_s`, `revoked_s` | time of the arrival event and of its revoke, none if there was none | `bar.py` |
-| `reached_in_train_s` | arrived by 20 s and not revoked by then: `reached` of the training episode, read from this run | `bar.py` `TRAIN_EPISODE_S` |
-| `goal_dist_in_train_s` | the goal distance at 20 s, or at the end of an episode that ended sooner | `bar.py` |
+| `reached_in_train_s` | arrived by the task's training episode (20 s; 60 s for M2g, where it equals `reached` at `episode_s` 60) and not revoked by then: read from this run; not comparable across tasks with different episodes, use `arrived_s` | `bar.py` `train_episode_s` |
+| `goal_dist_in_train_s` | the goal distance at the training episode's end (20 s; 60 s for M2g), or at the end of an episode that ended sooner | `bar.py` |
 | `min_goal_dist` | the smallest goal distance over the episode | `bar.py` |
 | `closed_fraction` | (`start_goal_dist` - `min_goal_dist`) / (`start_goal_dist` - 0.2), clipped to [0, 1]: 1 at the arrival distance | `bar.py` |
 | `out_of_field` | `field_boundary` truncated it: more than 5 m from the environment origin (a truncation, not a collision; it revokes a paid arrival) | `terminations.py:32-35`, `env_cfg.py:267` |
@@ -116,7 +116,7 @@ python -m microduck_nav.bar compare zero_h5.json m2a_h5.json
 ```
 
 `bar run` (the `bar` console script after `uv sync`) takes `--task`, `--policy`, `--hold 1|5` (default 1), `--lateral trained|0` (default
-`trained`), `--guards trained|on|off` (default `trained`), `--episode-s` (default the task's 20 s), `--num-envs`, `--seed`, `--device`, `--backend`, `--max-steps` (smoke runs only),
+`trained`), `--guards trained|on|off` (default `trained`), `--episode-s` (default the task's own episode), `--num-envs`, `--seed`, `--device`, `--backend`, `--max-steps` (smoke runs only),
 `--allow-task-mismatch`, `--out`. It prints the arm's table row. `bar compare a.json b.json` prints both rows, the outcome counts, the discordant
 pairs (A only, B only) for `reached`, `reached_in_train_s`, `collided`, `fell`, `timed_out`, `stand_still`, `no_progress`, and an exact two-sided McNemar test on
 `reached`: the discordant pairs split 50/50 under no difference, so p = min(1, 2 P(Binomial(n, 1/2) <= min(a, b))), computed in integers

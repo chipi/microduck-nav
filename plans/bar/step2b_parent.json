@@ -1,0 +1,65 @@
+{
+  "name": "step2b_parent",
+  "about": "robotics-evals docs/R5-PREREGISTRATION.md section 14 (step 2b): the floor, the rules proxy and M2e (the parent) at 100, 200, 399, one process per arm; M2g's arms are plan step2b_m2g, written after its training (their sha256 are not known before)",
+  "written": "2026-12-01",
+  "arms": [
+    {
+      "name": "s01",
+      "task": "Mjlab-Nav-MicroDuck",
+      "policy": "stand",
+      "hold": 5,
+      "lateral": 0.0,
+      "guards": true,
+      "num_envs": 2048,
+      "seed": 0,
+      "episode_s": 60.0
+    },
+    {
+      "name": "z01",
+      "task": "Mjlab-Nav-MicroDuck",
+      "policy": "zero",
+      "hold": 5,
+      "lateral": 0.0,
+      "guards": true,
+      "num_envs": 2048,
+      "seed": 0,
+      "episode_s": 60.0
+    },
+    {
+      "name": "e100",
+      "task": "Mjlab-Nav-10Hz-MicroDuck",
+      "policy": "logs/rsl_rl/microduck_nav_10hz/2026-11-29_09-49-13/model_100.onnx",
+      "sha256": "c9d682d423f6b3c969a1a3ac43faf01b6e585d434a1eef1a06b31aabcf5af8fe",
+      "hold": 1,
+      "lateral": 0.0,
+      "guards": true,
+      "num_envs": 2048,
+      "seed": 0,
+      "episode_s": 60.0
+    },
+    {
+      "name": "e200",
+      "task": "Mjlab-Nav-10Hz-MicroDuck",
+      "policy": "logs/rsl_rl/microduck_nav_10hz/2026-11-29_09-49-13/model_200.onnx",
+      "sha256": "cd944047950895ec68093face15ca85cfc72ed210cf803a7d67dd703aa5bf2f9",
+      "hold": 1,
+      "lateral": 0.0,
+      "guards": true,
+      "num_envs": 2048,
+      "seed": 0,
+      "episode_s": 60.0
+    },
+    {
+      "name": "e399",
+      "task": "Mjlab-Nav-10Hz-MicroDuck",
+      "policy": "logs/rsl_rl/microduck_nav_10hz/2026-11-29_09-49-13/model_399.onnx",
+      "sha256": "b8b89649b7b415ba86ae4d299c0fc152cba44a011de7d6a2c602972242b35073",
+      "hold": 1,
+      "lateral": 0.0,
+      "guards": true,
+      "num_envs": 2048,
+      "seed": 0,
+      "episode_s": 60.0
+    }
+  ]
+}
