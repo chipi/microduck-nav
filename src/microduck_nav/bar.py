@@ -161,10 +161,13 @@ class TorchPolicy:
         actor = build_actor()
         actor.load_state_dict(sd["actor_state_dict"])
         self.net = actor.as_onnx(verbose=False).to("cpu").eval()
+        self.device = torch.device("cpu")
 
     @torch.no_grad()
     def __call__(self, obs: torch.Tensor) -> torch.Tensor:
-        return self.net(obs.float().cpu()).to(obs.device)
+        if obs.device != self.device:  # on a GPU env the batch stays on the GPU
+            self.net, self.device = self.net.to(obs.device), obs.device
+        return self.net(obs.float())
 
 
 class OnnxPolicy:

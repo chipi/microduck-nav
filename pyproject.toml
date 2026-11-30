@@ -19,6 +19,7 @@ dependencies = [
 
 [project.scripts]
 bar = "microduck_nav.bar:main"
+bar-batch = "microduck_nav.bar_batch:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/microduck_nav"]

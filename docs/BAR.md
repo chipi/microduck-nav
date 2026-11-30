@@ -120,6 +120,21 @@ pairs (A only, B only) for `reached`, `reached_in_train_s`, `collided`, `fell`, 
 `reached`: the discordant pairs split 50/50 under no difference, so p = min(1, 2 P(Binomial(n, 1/2) <= min(a, b))), computed in integers
 (`bar.py` `exact_sign_test`; no scipy). It exits 2 and refuses when the arms are not paired or their `episode_s` differs.
 
+## On the DGX: `bar-batch`
+
+`bar-batch <plan>` runs a committed plan (`plans/bar/<plan>.json`: named arms, each with its task, checkpoint, conditions, `num_envs`,
+`seed`, `episode_s`) one arm after another in one process, on CUDA when there is one. It fits the DGX training stack as an entry
+(agentic-ai-homelab `infra/robotics/microduck/docker-compose.yml` runs `uv run <entry> <task> --env.scene.num-envs N --agent.logger L
+<args>`): `ROBOTICS_TRAIN_ENTRY=bar-batch`, `ROBOTICS_TASK=<plan>`; the two flags are accepted and not used. A checkpoint is named by its
+path in the checkout (`logs/rsl_rl/<experiment>/<run>/model_N.onnx`, where training left it) and its sha256, taken from the local copy the
+plan was written from; every hash is checked before the first arm runs, and a mismatch or a missing file refuses the whole plan (exit 2).
+Each arm's result is written whole to `logs/bar/<plan>/<arm>.json` when it ends; a rerun skips the arms already there, so a run cut by the
+stack's timeout resumes. `tests/test_bar_batch.py` covers the refusal, the resume and the stack's arguments, and checks the committed
+plans' hashes against `/work/microduck-nav-runs` where the copies are present.
+
+The GPU path is not tested here (this workstation has none): the scene draws on CUDA are not the CPU's (another generator), so CPU and
+GPU arms are never paired with each other, and a plan's `check_*` arms repeat a CPU run on the device to compare outcome rates.
+
 ## Cost
 
 CPU, this workstation (32 cores, no GPU), zero arm on `Mjlab-Nav-MicroDuck`, smoke figures only:
