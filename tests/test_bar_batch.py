@@ -77,6 +77,19 @@ def test_an_arm_that_fails_in_its_process_stops_the_plan_and_keeps_the_arms_befo
     assert any(line.startswith("m: failed (exit 1)") for line in lines), lines
 
 
+def test_a_plan_that_says_one_process_runs_its_arms_in_this_process_and_records_it(root, walker_path, monkeypatch):
+    """`one_process`: step2's way (every arm in one long process), kept to test whether an arm's place there changes its outcome
+    (robotics-evals R5-PREREGISTRATION section 13, before step 2b: M2a200 collided 55 as step2's 11th arm and 79 alone)."""
+    path = root / "plan.json"
+    path.write_text(json.dumps({"name": "t", "one_process": True, "arms": [
+        {"name": "z", "task": FULL, "num_envs": 2, "seed": 1, "max_steps": 6}, model_arm(root)]}))
+    monkeypatch.setattr(bar_batch.multiprocessing, "get_context", lambda *a: pytest.fail("an arm was spawned in its own process"))
+    out = root / "out"
+    assert bar_batch.run_plan(str(path), "cpu", out, root=root, log=lambda s: None) == 0
+    for n in ("z", "m"):
+        assert json.loads((out / "t" / f"{n}.json").read_text())["plan"] == {"name": "t", "arm": n, "one_process": True}
+
+
 def test_the_dgx_stacks_arguments_are_accepted(monkeypatch):
     seen = {}
     monkeypatch.setattr(bar_batch, "run_plan", lambda plan, device, out, log: seen.update(plan=plan, device=device) or 0)

@@ -125,7 +125,8 @@ pairs (A only, B only) for `reached`, `reached_in_train_s`, `collided`, `fell`, 
 ## On the DGX: `bar-batch`
 
 `bar-batch <plan>` runs a committed plan (`plans/bar/<plan>.json`: named arms, each with its task, checkpoint, conditions, `num_envs`,
-`seed`, `episode_s`) one arm after another, each in its own spawned process (the 23rd arm of step 2 ran out of device memory in one long
+`seed`, `episode_s`) one arm after another, each in its own spawned process unless the plan says `"one_process": true` (step 2's way,
+kept to test whether an arm's place in a long process changes its outcome) (the 23rd arm of step 2 ran out of device memory in one long
 process, 2026-11-30), on CUDA when there is one. It fits the DGX training stack as an entry
 (agentic-ai-homelab `infra/robotics/microduck/docker-compose.yml` runs `uv run <entry> <task> --env.scene.num-envs N --agent.logger L
 <args>`): `ROBOTICS_TRAIN_ENTRY=bar-batch`, `ROBOTICS_TASK=<plan>`; the two flags are accepted and not used. A checkpoint is named by its

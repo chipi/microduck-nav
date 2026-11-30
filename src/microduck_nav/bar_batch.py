@@ -1,11 +1,12 @@
-"""`bar-batch`: a committed plan of recipe-bar arms (docs/BAR.md), run one after another in one process, as the DGX's training stack runs
+"""`bar-batch`: a committed plan of recipe-bar arms (docs/BAR.md), run one after another, as the DGX's training stack runs
 an entry: `uv run bar-batch <plan> --env.scene.num-envs N --agent.logger L [--device D]` (agentic-ai-homelab infra/robotics/microduck/
 docker-compose.yml passes the task slot and those two flags to every entry). The plan is `plans/bar/<plan>.json`; each arm names its own
 environments, so `--env.scene.num-envs` and `--agent.logger` are accepted and not used.
 
 Every checkpoint's sha256 is checked against the plan before the first arm runs: the files on the machine must be the ones the plan was
 written from. Results go to `logs/bar/<plan>/<arm>.json`, written whole when an arm ends; an arm whose result is there is skipped, so a run
-stopped by the stack's timeout resumes where it stopped.
+stopped by the stack's timeout resumes where it stopped. Each arm runs in its own process, unless the plan says `"one_process": true`
+(step2's way, kept to test whether an arm's place in a long process changes its outcome).
 """
 
 from __future__ import annotations
@@ -62,11 +63,11 @@ def check_checkpoints(plan: dict, root: Path) -> list[str]:
     return problems
 
 
-def _run_one(spec: dict, max_steps, name: str, plan_name: str, target: str) -> None:
+def _run_one(spec: dict, max_steps, name: str, plan_name: str, target: str, one_process: bool = False) -> None:
     """One arm, in its own process: what the arm allocated on the GPU is freed when the process ends (2026-11-30: the 23rd arm of
     step2 ran out of device memory in one long process)."""
     result = bar.run_arm(bar.Arm(**spec), max_steps, log=lambda s: print(f"{name}: {s}", flush=True))
-    result["plan"] = {"name": plan_name, "arm": name}
+    result["plan"] = {"name": plan_name, "arm": name, **({"one_process": True} if one_process else {})}
     tmp = Path(target).with_suffix(".tmp")
     tmp.write_text(json.dumps(result, indent=1))
     tmp.replace(target)
@@ -74,6 +75,8 @@ def _run_one(spec: dict, max_steps, name: str, plan_name: str, target: str) -> N
 
 def run_plan(plan_name: str, device: str, out_root: Path, root: Path = ROOT, plans: Path = PLANS, log=print, isolate: bool = True) -> int:
     plan = load_plan(plan_name, plans)
+    one_process = bool(plan.get("one_process"))  # step2's way: every arm in this process (to test the arm's place there)
+    isolate = isolate and not one_process
     problems = check_checkpoints(plan, root)
     if problems:
         for p in problems:
@@ -94,7 +97,7 @@ def run_plan(plan_name: str, device: str, out_root: Path, root: Path = ROOT, pla
         spec["device"] = device
         t0 = time.time()
         log(f"{a['name']}: start")
-        args = (spec, a.get("max_steps"), a["name"], plan["name"], str(target))
+        args = (spec, a.get("max_steps"), a["name"], plan["name"], str(target), one_process)
         if isolate:
             proc = multiprocessing.get_context("spawn").Process(target=_run_one, args=args)
             proc.start()

@@ -1,0 +1,134 @@
+{
+  "name": "order_check",
+  "about": "robotics-evals docs/R5-PREREGISTRATION.md section 13, before step 2b (operator: A and B, 2026-11-30): step2's first 11 arms again, in its order, in one process (one_process), so a03 runs as the 11th arm as in step2 (collided 55) against alone (noise_check a03r, collided 79): does an arm's place in a long process change its collisions",
+  "written": "2026-11-30",
+  "one_process": true,
+  "arms": [
+    {
+      "name": "check_m2a200_nav_128_lp",
+      "task": "Mjlab-Nav-MicroDuck",
+      "policy": "logs/rsl_rl/microduck_nav/2026-11-26_16-15-00/model_200.onnx",
+      "sha256": "d56ca9131dc217c2d02bf632e07ef618cc5b8e952b94253c3d5c0ae5c695fbc4",
+      "hold": 5,
+      "lateral": 0.0,
+      "guards": true,
+      "num_envs": 128,
+      "seed": 100,
+      "episode_s": 60.0
+    },
+    {
+      "name": "check_m2e100_nav_128_lp",
+      "task": "Mjlab-Nav-10Hz-MicroDuck",
+      "policy": "logs/rsl_rl/microduck_nav_10hz/2026-11-29_09-49-13/model_100.onnx",
+      "sha256": "c9d682d423f6b3c969a1a3ac43faf01b6e585d434a1eef1a06b31aabcf5af8fe",
+      "hold": 1,
+      "lateral": 0.0,
+      "guards": true,
+      "num_envs": 128,
+      "seed": 100,
+      "episode_s": 60.0
+    },
+    {
+      "name": "check_zero_noguards_128_lp",
+      "task": "Mjlab-Nav-MicroDuck",
+      "policy": "zero",
+      "hold": 5,
+      "lateral": 0.0,
+      "guards": false,
+      "num_envs": 128,
+      "seed": 100,
+      "episode_s": 60.0
+    },
+    {
+      "name": "check_m2a1499_nav_128_lp",
+      "task": "Mjlab-Nav-MicroDuck",
+      "policy": "logs/rsl_rl/microduck_nav/2026-11-26_16-15-00/model_1499.onnx",
+      "sha256": "ec17cd3272ad28c2e9dc98c61f99a2aa4186216f74ede395946ece83a9da8ee2",
+      "hold": 5,
+      "lateral": 0.0,
+      "guards": true,
+      "num_envs": 128,
+      "seed": 100,
+      "episode_s": 60.0
+    },
+    {
+      "name": "check_zero_nav_128_lp",
+      "task": "Mjlab-Nav-MicroDuck",
+      "policy": "zero",
+      "hold": 5,
+      "lateral": 0.0,
+      "guards": true,
+      "num_envs": 128,
+      "seed": 100,
+      "episode_s": 60.0
+    },
+    {
+      "name": "check_brake_nav_128_lp",
+      "task": "Mjlab-Nav-MicroDuck",
+      "policy": "brake",
+      "hold": 5,
+      "lateral": 0.0,
+      "guards": true,
+      "num_envs": 128,
+      "seed": 100,
+      "episode_s": 60.0
+    },
+    {
+      "name": "check_m2a200_nav_32_20s_lp",
+      "task": "Mjlab-Nav-MicroDuck",
+      "policy": "logs/rsl_rl/microduck_nav/2026-11-26_16-15-00/model_200.onnx",
+      "sha256": "d56ca9131dc217c2d02bf632e07ef618cc5b8e952b94253c3d5c0ae5c695fbc4",
+      "hold": 5,
+      "lateral": 0.0,
+      "guards": true,
+      "num_envs": 32,
+      "seed": 100
+    },
+    {
+      "name": "check_m2a200_nav_32_60s_lp",
+      "task": "Mjlab-Nav-MicroDuck",
+      "policy": "logs/rsl_rl/microduck_nav/2026-11-26_16-15-00/model_200.onnx",
+      "sha256": "d56ca9131dc217c2d02bf632e07ef618cc5b8e952b94253c3d5c0ae5c695fbc4",
+      "hold": 5,
+      "lateral": 0.0,
+      "guards": true,
+      "num_envs": 32,
+      "seed": 100,
+      "episode_s": 60.0
+    },
+    {
+      "name": "a01_zero_nav_lp",
+      "task": "Mjlab-Nav-MicroDuck",
+      "policy": "zero",
+      "hold": 5,
+      "lateral": 0.0,
+      "guards": true,
+      "num_envs": 2048,
+      "seed": 0,
+      "episode_s": 60.0
+    },
+    {
+      "name": "a02_zero_nav_noguards_lp",
+      "task": "Mjlab-Nav-MicroDuck",
+      "policy": "zero",
+      "hold": 5,
+      "lateral": 0.0,
+      "guards": false,
+      "num_envs": 2048,
+      "seed": 0,
+      "episode_s": 60.0
+    },
+    {
+      "name": "a03_m2a200_nav_lp",
+      "task": "Mjlab-Nav-MicroDuck",
+      "policy": "logs/rsl_rl/microduck_nav/2026-11-26_16-15-00/model_200.onnx",
+      "sha256": "d56ca9131dc217c2d02bf632e07ef618cc5b8e952b94253c3d5c0ae5c695fbc4",
+      "hold": 5,
+      "lateral": 0.0,
+      "guards": true,
+      "num_envs": 2048,
+      "seed": 0,
+      "episode_s": 60.0
+    }
+  ]
+}
