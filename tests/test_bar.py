@@ -3,6 +3,7 @@
 import json
 from dataclasses import replace
 import math
+import subprocess
 
 import numpy as np
 import onnxruntime as ort
@@ -333,3 +334,18 @@ def test_compare_counts_the_discordant_pairs_and_refuses_unpaired_arms():
         compare(a, fake([1] * 8, seed=1))
     with pytest.raises(ValueError, match="num_envs differs"):
         compare(a, fake([1] * 4))
+
+
+def test_git_state_is_dirty_for_a_changed_tracked_file_not_for_the_runs_own_untracked_output(tmp_path):
+    """The DGX checkout of noise_check (2026-11-30) had an empty `git diff` and only logs/ and MUJOCO_LOG.TXT untracked, yet said dirty."""
+    git = lambda *a: subprocess.run(["git", "-C", str(tmp_path), *a], check=True, capture_output=True)
+    git("init", "-q")
+    (tmp_path / "a.py").write_text("x = 1\n")
+    git("add", "a.py")
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "a")
+    (tmp_path / "MUJOCO_LOG.TXT").write_text("warning\n")
+    (tmp_path / "logs").mkdir()
+    (tmp_path / "logs" / "out.json").write_text("{}")
+    assert bar.git_state(tmp_path)["dirty"] is False
+    (tmp_path / "a.py").write_text("x = 2\n")
+    assert bar.git_state(tmp_path)["dirty"] is True

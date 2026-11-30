@@ -252,11 +252,12 @@ def load_policy(policy: str, backend: str = "auto", check_rows: int = 8):
 # one arm ------------------------------------------------------------------------------------------------------------------------------
 
 
-def git_state() -> dict:
-    here = Path(__file__).resolve().parent
+def git_state(here: Path | None = None) -> dict:
+    """Untracked files do not count: a run writes its own (logs/, MUJOCO_LOG.TXT), and every step2 arm said dirty for them alone."""
+    here = here or Path(__file__).resolve().parent
     try:
         run = lambda *a: subprocess.run(["git", "-C", str(here), *a], capture_output=True, text=True, check=True).stdout.strip()
-        return {"commit": run("rev-parse", "HEAD"), "dirty": bool(run("status", "--porcelain"))}
+        return {"commit": run("rev-parse", "HEAD"), "dirty": bool(run("status", "--porcelain", "--untracked-files=no"))}
     except (OSError, subprocess.CalledProcessError):
         return {"commit": None, "dirty": None}
 
