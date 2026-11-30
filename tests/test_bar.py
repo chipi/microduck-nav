@@ -244,6 +244,19 @@ def test_the_brake_arm_never_arrives_and_stands(walker_path):
         assert not r["reached"] and r["stand_still"] and r["under_floor_share"] == 0.0, r
 
 
+def test_a_traced_environment_records_every_step_and_the_brake_sends_no_forward_speed(walker_path):
+    """`trace` records what the walker was sent and how the body moved, step by step, for the named environments only."""
+    result = bar.run_arm(Arm(FULL, bar.BRAKE, num_envs=3, seed=2, trace=[2, 0]), max_steps=60)
+    assert result["arm"]["trace"] == [2, 0] and sorted(result["trace"]) == ["0", "2"]
+    for env_id, tr in result["trace"].items():
+        assert set(bar.TRACE_FIELDS) <= set(tr) and tr["step"] == list(range(1, 61)), env_id
+        assert all(len(tr[f]) == 60 for f in bar.TRACE_FIELDS)
+        assert len(tr["sent"][0]) == 3 and len(tr["xy"][0]) == 2
+        assert all(row[0] <= 0.0 for row in tr["sent"]), "a full brake sent a forward speed"
+    with pytest.raises(ValueError, match="trace names environment 5"):
+        bar.run_arm(Arm(FULL, bar.BRAKE, num_envs=3, trace=[5]), max_steps=2)
+
+
 def test_room_puts_walls_round_the_scene_and_only_that(walker_path):
     base, room = arm_options(Arm(FULL)), arm_options(Arm(FULL, room=True))
     assert room.room and not base.room and replace(room, room=False) == base

@@ -67,6 +67,7 @@ class Arm:
     backend: str = "auto"  # "auto": torch when the .pt is there, else onnxruntime; "torch"; "onnx"
     episode_s: float | None = None  # None keeps the task's 20 s; longer gives the walker's slow pace time to arrive (eval only)
     room: bool | None = None  # True puts M2d's four walls round every scene (NavOptions.room): far walls as in the lab's rooms
+    trace: list[int] | None = None  # environments whose every walker step is recorded (`trace` in the result): what moved them
 
 
 def arm_options(arm: Arm):
@@ -259,7 +260,7 @@ def arm_record(arm: Arm, opts, policy_obj, hash_: str, nav) -> dict:
             "policy_decimation": opts.policy_decimation, "deploy_hold": opts.deploy_hold, "lateral_limit": opts.lateral_limit,
             "guards": opts.guards, "room": opts.room, "period_walker_steps": nav.period,
         },
-        "episode_s": arm.episode_s, "train_episode_s": TRAIN_EPISODE_S, "num_envs": arm.num_envs, "seed": arm.seed, "device": arm.device, "microduck_nav": git_state(),
+        "episode_s": arm.episode_s, "trace": list(arm.trace) if arm.trace else None, "train_episode_s": TRAIN_EPISODE_S, "num_envs": arm.num_envs, "seed": arm.seed, "device": arm.device, "microduck_nav": git_state(),
         "walker_sha256": sha256_of(walker) if walker.exists() else None,
     }
 
@@ -313,6 +314,11 @@ def _run(arm: Arm, opts, env, policy, max_steps: int | None, started: float, log
     under_floor = torch.zeros_like(steps)
     flags = {k: torch.zeros_like(alive) for k in ("collided", "fell", "timed_out", "out_of_field", "other_terminated")}
 
+    traced = torch.tensor(sorted(set(arm.trace or ())), dtype=torch.long, device=dev)
+    if len(traced) and int(traced.max()) >= n:
+        raise ValueError(f"trace names environment {int(traced.max())}; the arm has {n}")
+    trace_rows = []
+
     obs = env.obs_buf
     action = torch.zeros(n, 3, device=dev)
     for t in range(horizon):
@@ -346,6 +352,8 @@ def _run(arm: Arm, opts, env, policy, max_steps: int | None, started: float, log
         ticks += counted & tick
         if nav.guards is not None:
             guard_ticks += counted & nav.guard_event
+        if len(traced):
+            trace_rows.append(_trace_row(t + 1, tick, nav, env, robot, traced, d, clearance, counted))
         alive &= ~done
         if t % 100 == 99:
             log(f"step {t + 1}: {int(alive.sum())} of {n} episodes running, {time.time() - started:.0f} s")
@@ -384,10 +392,41 @@ def _run(arm: Arm, opts, env, policy, max_steps: int | None, started: float, log
             # how much of the way to the tolerance circle the episode ever got: 1 at arrival distance, 0 never closer than the start
             "closed_fraction": min(1.0, max(0.0, float((goal_dist[0, i] - min_dist[i]) / max(float(goal_dist[0, i]) - tolerance, 1e-6)))),
         })
-    return {
+    out = {
         "schema": SCHEMA, "arm": record, "scene_hash": scene_hash(snapshot), "max_steps": max_steps,
         "summary": summarise(envs), "envs": envs, "wall_s": time.time() - started,
     }
+    if len(traced):
+        out["trace"] = _trace_out(trace_rows, traced, step_dt)
+    return out
+
+
+TRACE_FIELDS = ("step", "tick", "counted", "raw", "requested", "sent", "vel_b", "yaw_rate", "xy", "yaw", "goal_dist", "clearance", "guard")
+
+
+def _trace_row(step: int, tick: bool, nav, env, robot, traced, goal_dist, clearance, counted) -> dict:
+    """One walker step of the traced environments, read after env.step: the policy's raw action, the request, what the walker was
+    sent (nav._command: the residual's command after the guards, held over the tick), and how the body moved."""
+    i = traced
+    guard = nav.guard_event[i] if nav.guards is not None else torch.zeros(len(i), dtype=torch.bool, device=i.device)
+    return {
+        "step": step, "tick": bool(tick), "counted": counted[i], "raw": nav.raw_action[i], "requested": env.command_manager.get_command(COMMAND)[i],
+        "sent": nav._command[i], "vel_b": robot.root_link_lin_vel_b[i, :2], "yaw_rate": robot.root_link_ang_vel_b[i, 2],
+        "xy": robot.root_link_pos_w[i, :2], "yaw": yaw_of(robot.root_link_quat_w[i]), "goal_dist": goal_dist[i], "clearance": clearance[i],
+        "guard": guard,
+    }
+
+
+def _trace_out(rows: list[dict], traced, step_dt: float) -> dict:
+    """{env id: {"step_dt", field: [one value or list per step]}}; the rows of a reset episode are kept, `counted` False."""
+    out = {}
+    for k, env_id in enumerate(traced.tolist()):
+        per = {"step_dt": step_dt}
+        for f in TRACE_FIELDS:
+            vals = [r[f] if f in ("step", "tick") else r[f][k] for r in rows]
+            per[f] = [v.tolist() if isinstance(v, torch.Tensor) else v for v in vals]
+        out[str(env_id)] = per
+    return out
 
 
 def summarise(envs: list[dict]) -> dict:

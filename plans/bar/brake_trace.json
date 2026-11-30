@@ -1,0 +1,39 @@
+{
+ "name": "brake_trace",
+ "note": "2026-11-30: step2 c01 (brake, 2048 envs) again with a per-step trace of env 513 (arrived under a full brake), the 12 that collided and 7 that moved; its summary must equal step2 c01 (same commit of the harness, same scene) or the harness is not deterministic on the GPU",
+ "arms": [
+  {
+   "name": "c01_brake_nav_traced",
+   "task": "Mjlab-Nav-MicroDuck",
+   "policy": "brake",
+   "hold": 5,
+   "lateral": 0.0,
+   "guards": true,
+   "num_envs": 2048,
+   "seed": 0,
+   "episode_s": 60.0,
+   "trace": [
+    513,
+    67,
+    123,
+    134,
+    478,
+    528,
+    813,
+    1159,
+    1409,
+    1416,
+    1578,
+    1609,
+    1802,
+    58,
+    71,
+    85,
+    154,
+    200,
+    225,
+    324
+   ]
+  }
+ ]
+}
