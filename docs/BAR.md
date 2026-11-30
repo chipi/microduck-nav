@@ -10,7 +10,7 @@ when robotics-lab's navigator runs it at its 0.1 s tick. It is a measurement too
 | Field | Values | Meaning |
 | --- | --- | --- |
 | `task` | a navigation task id | the task the policy was trained on: it decides the observation layout and `policy_decimation` |
-| `policy` | `model_N.onnx`, `model_N.pt`, `zero` or `brake` | `zero` is a zero residual action: the request, limited and slewed like any other; `brake` is (-1, 0, 0) every tick, the harness's own negative control (it must never arrive) |
+| `policy` | `model_N.onnx`, `model_N.pt`, `zero`, `brake` or `stand` | `zero` is a zero residual action: the request, limited and slewed like any other; `brake` is (-1, 0, 0) every tick, forward speed to zero, but the yaw request still steers (step 2's brake arm arrived once that way); `stand` sends the walker exactly (0, 0, 0) on every step (the residual's bounds zeroed), the stand control |
 | `room` | none or true | true puts M2d's four walls round every scene (`NavOptions.room`, `docs/M2D.md`): far walls as in the lab's rooms; scenes differ from the open ones, so room arms pair only with room arms |
 | `trace` | none or a list of environment ids | records every walker step of those environments in the result's `trace`: the policy's raw action, the request, what the walker was sent (after the residual and the guards), the body's velocity, yaw rate, position, yaw, goal distance, clearance and guard events; for diagnosing one episode (the brake's arrival, 2026-11-30); a 60 s episode is 3000 rows per environment |
 | `hold` | 1 or 5 | walker steps one command is held for (below); 5 needs a 50 Hz-trained task |

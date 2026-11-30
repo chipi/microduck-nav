@@ -42,7 +42,8 @@ from microduck_nav import nav_math
 SCHEMA = "bar-v1"
 ZERO = "zero"
 BRAKE = "brake"
-CONSTANT = (ZERO, BRAKE)  # policies with no checkpoint
+STAND = "stand"
+CONSTANT = (ZERO, BRAKE, STAND)  # policies with no checkpoint
 STAND_M = 0.10  # robotics-lab .claude/skills/challenge-batch/scripts/batch_scores.py:40: the pose never got this far from where it started
 NO_PROGRESS_S = 5.0  # this harness's window (robotics-lab's navigator uses 15 s and 0.10 m, run.py:48-49, for its own stall)
 NO_PROGRESS_M = 0.05
@@ -57,7 +58,7 @@ class Arm:
     """What is run: the policy, its training task and the deployment conditions. `lateral` and `guards` None mean as the task trains."""
 
     task: str
-    policy: str = ZERO  # a model_N.onnx or model_N.pt, "zero" or "brake"
+    policy: str = ZERO  # a model_N.onnx or model_N.pt, "zero", "brake" or "stand"
     hold: int = 1
     lateral: float | None = None  # 0.0 sends no lateral, as the navigator does; None keeps the task's own limit
     guards: bool | None = None
@@ -167,6 +168,14 @@ class BrakePolicy:
         return out
 
 
+class StandPolicy(ZeroPolicy):
+    """(0, 0, 0) at the walker on every step: `_run` zeroes the residual's bounds, so no request gets through, turn included (the
+    brake zeroes forward speed only and still steers; step 2's brake arm arrived once that way). Separates "the walker does not stop
+    once stepping" from "the randomisation walks it" (robotics-evals R5-PREREGISTRATION section 13)."""
+
+    backend = STAND
+
+
 class TorchPolicy:
     """The .pt actor with its normaliser, deterministic as the ONNX export is (rsl_rl `as_onnx`: normaliser, MLP, the Beta head's mean),
     run on a whole batch in one call."""
@@ -216,6 +225,8 @@ def load_policy(policy: str, backend: str = "auto", check_rows: int = 8):
         return ZeroPolicy()
     if policy == BRAKE:
         return BrakePolicy()
+    if policy == STAND:
+        return StandPolicy()
     path = Path(policy).expanduser()
     if not path.exists():
         raise FileNotFoundError(path)
@@ -285,6 +296,8 @@ def run_arm(arm: Arm, max_steps: int | None = None, allow_task_mismatch: bool = 
 def _run(arm: Arm, opts, env, policy, max_steps: int | None, started: float, log) -> dict:
     n, dev = env.num_envs, env.device
     nav = env.action_manager.get_term("nav")
+    if arm.policy == STAND:
+        nav.residual.limits.zero_()
     robot = env.scene["robot"].data
     command = env.command_manager.get_term(COMMAND)
     field = get_field(env)

@@ -257,6 +257,15 @@ def test_a_traced_environment_records_every_step_and_the_brake_sends_no_forward_
         bar.run_arm(Arm(FULL, bar.BRAKE, num_envs=3, trace=[5]), max_steps=2)
 
 
+def test_the_stand_arm_sends_the_walker_exactly_zero_from_the_first_step(walker_path):
+    """`stand`: (0, 0, 0) at the walker on every step, turn included, whatever the request (the brake still steers)."""
+    result = bar.run_arm(Arm(FULL, bar.STAND, num_envs=3, seed=2, trace=[0, 1, 2]), max_steps=120)
+    assert result["arm"]["backend"] == bar.STAND and result["arm"]["policy_sha256"] is None
+    for env_id, tr in result["trace"].items():
+        assert any(abs(r[2]) > 0 or r[0] > 0 for r in tr["requested"]), f"{env_id}: no request to refuse"
+        assert all(r == [0.0, 0.0, 0.0] for r in tr["sent"]), env_id
+
+
 def test_room_puts_walls_round_the_scene_and_only_that(walker_path):
     base, room = arm_options(Arm(FULL)), arm_options(Arm(FULL, room=True))
     assert room.room and not base.room and replace(room, room=False) == base
