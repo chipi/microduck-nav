@@ -337,7 +337,9 @@ def _run(arm: Arm, opts, env, policy, max_steps: int | None, started: float, log
     reached = paid.cpu()  # at the cut, for an unfinished environment
     train_steps = int(round(TRAIN_EPISODE_S / step_dt))
     arrived_at, revoked_at = arrived_at.cpu(), revoked_at.cpu()
-    min_dist = goal_dist.amin(dim=0).cpu()  # rows past an episode's end repeat its last counted distance
+    # rows past an episode's end repeat its last counted distance; rows past the loop's last step were never written (zeros)
+    rows = torch.arange(goal_dist.shape[0], device=dev)[:, None]
+    min_dist = torch.where(rows <= valid_steps[None, :], goal_dist, torch.inf).amin(dim=0).cpu()
     dist_at_train = goal_dist[valid_steps.clamp_max(train_steps), torch.arange(n, device=dev)].cpu()
     tolerance = command.cfg.destination_tolerance
     envs = []

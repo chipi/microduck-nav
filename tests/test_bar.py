@@ -204,6 +204,9 @@ def test_a_zero_arm_into_a_wall_collides_and_the_goal_is_not_reached(walker_path
     envs = result["envs"]
     assert any(r["collided"] for r in envs), [r["final_goal_dist"] for r in envs]
     for r in envs:
+        assert r["min_goal_dist"] <= r["final_goal_dist"] and r["min_goal_dist"] <= r["start_goal_dist"], r
+        if not r["reached"]:  # a cut run leaves rows past its last step unwritten; they must not count as distance 0
+            assert r["min_goal_dist"] > 0.19 and r["closed_fraction"] < 1.0, r
         assert not (r["reached"] and r["collided"])
         assert r["collided"] <= (not r["unfinished"])
         assert r["min_clearance"] < r["start_goal_dist"]
