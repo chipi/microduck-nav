@@ -1,0 +1,55 @@
+{
+  "name": "step2b_m2g",
+  "about": "robotics-evals docs/R5-PREREGISTRATION.md section 14 and its amendment 1 (step 2b): M2g (M2e trained on 60 s episodes) at 100, 200, 399, one process per arm; s02 the stand control with draws, for the walker drift (descriptive, in no hypothesis); paired with plan step2b_parent by scene hash",
+  "written": "2026-12-01",
+  "arms": [
+    {
+      "name": "g100",
+      "task": "Mjlab-Nav-10Hz-Long-MicroDuck",
+      "policy": "logs/rsl_rl/microduck_nav_10hz_long/2026-12-01_07-37-04/model_100.onnx",
+      "sha256": "ed45e0bf770adab8665a551038e48b1e760eef81db3b68c4f8616aac71a79622",
+      "hold": 1,
+      "lateral": 0.0,
+      "guards": true,
+      "num_envs": 2048,
+      "seed": 0,
+      "episode_s": 60.0
+    },
+    {
+      "name": "g200",
+      "task": "Mjlab-Nav-10Hz-Long-MicroDuck",
+      "policy": "logs/rsl_rl/microduck_nav_10hz_long/2026-12-01_07-37-04/model_200.onnx",
+      "sha256": "096fc0fe1d91fbfdf980dcada2a6be6370294404f60eddad5f32b4d114b6adf9",
+      "hold": 1,
+      "lateral": 0.0,
+      "guards": true,
+      "num_envs": 2048,
+      "seed": 0,
+      "episode_s": 60.0
+    },
+    {
+      "name": "g399",
+      "task": "Mjlab-Nav-10Hz-Long-MicroDuck",
+      "policy": "logs/rsl_rl/microduck_nav_10hz_long/2026-12-01_07-37-04/model_399.onnx",
+      "sha256": "7bc34604fadd75b8ed78d1b363e55010bfefca7350a5f8dac617bf252f96fab1",
+      "hold": 1,
+      "lateral": 0.0,
+      "guards": true,
+      "num_envs": 2048,
+      "seed": 0,
+      "episode_s": 60.0
+    },
+    {
+      "name": "s02",
+      "task": "Mjlab-Nav-MicroDuck",
+      "policy": "stand",
+      "hold": 5,
+      "lateral": 0.0,
+      "guards": true,
+      "num_envs": 2048,
+      "seed": 0,
+      "episode_s": 60.0,
+      "draws": true
+    }
+  ]
+}
