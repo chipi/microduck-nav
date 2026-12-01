@@ -68,6 +68,7 @@ class Arm:
     episode_s: float | None = None  # None keeps the task's own (NavOptions.episode_s); longer gives the walker's slow pace time to arrive (eval only)
     room: bool | None = None  # True puts M2d's four walls round every scene (NavOptions.room): far walls as in the lab's rooms
     trace: list[int] | None = None  # environments whose every walker step is recorded (`trace` in the result): what moved them
+    draws: bool = False  # record every environment's randomised values (`draws` in the result): what the walker walks in under zero
 
 
 def arm_options(arm: Arm):
@@ -116,6 +117,28 @@ def scene_snapshot(env) -> dict[str, torch.Tensor]:
         "obstacle_pos": field.pos.clone(), "obstacle_yaw": field.yaw.clone(), "layout": field.layout.clone(),
         "start_pos": pose[0].clone(), "start_yaw": yaw_of(pose[1]).clone(),
         "goal": command.destination_w.clone(), "speed": command.destination_speed.clone(),
+    }
+
+
+def _varying(t: torch.Tensor) -> dict:
+    """The entries of a per-environment tensor that differ between environments: their flat index and each environment's values."""
+    flat = t.detach().reshape(t.shape[0], -1).float()
+    keep = (flat != flat[:1]).any(dim=0).nonzero().flatten()
+    return {"index": keep.tolist(), "values": flat[:, keep].cpu().tolist()}
+
+
+def domain_draws(env) -> dict:
+    """Every environment's randomised values after its reset: the model fields mjlab expanded per environment (the startup draws,
+    friction, mass and inertia, centre of mass, and the reset draws written there, the coms, joint friction, armature), the encoder bias,
+    the joints' reset positions and the start pose. Only entries that differ between environments are kept."""
+    model = env.sim.model
+    robot = env.scene["robot"].data
+    pos, quat = root_pose(env)
+    return {
+        "model": {name: _varying(getattr(model, name)) for name in sorted(env.sim.expanded_fields)},
+        "encoder_bias": _varying(robot.encoder_bias),
+        "joint_pos": _varying(robot.joint_pos),
+        "start": _varying(torch.cat((pos, yaw_of(quat).unsqueeze(-1)), dim=-1)),
     }
 
 
@@ -276,7 +299,7 @@ def arm_record(arm: Arm, opts, policy_obj, hash_: str, nav) -> dict:
             "policy_decimation": opts.policy_decimation, "deploy_hold": opts.deploy_hold, "lateral_limit": opts.lateral_limit,
             "guards": opts.guards, "room": opts.room, "period_walker_steps": nav.period,
         },
-        "episode_s": arm.episode_s, "trace": list(arm.trace) if arm.trace else None, "train_episode_s": train_episode_s(opts), "num_envs": arm.num_envs, "seed": arm.seed, "device": arm.device, "microduck_nav": git_state(),
+        "episode_s": arm.episode_s, "trace": list(arm.trace) if arm.trace else None, "draws": arm.draws, "train_episode_s": train_episode_s(opts), "num_envs": arm.num_envs, "seed": arm.seed, "device": arm.device, "microduck_nav": git_state(),
         "walker_sha256": sha256_of(walker) if walker.exists() else None,
     }
 
@@ -308,6 +331,7 @@ def _run(arm: Arm, opts, env, policy, max_steps: int | None, started: float, log
     field = get_field(env)
     goal_col = env.reward_manager.active_terms.index(GOAL_REWARD)
     snapshot = scene_snapshot(env)
+    draws = domain_draws(env) if arm.draws else None  # after the reset, before the first step
     record = arm_record(arm, opts, policy, scene_hash(snapshot), nav)
     step_dt = env.step_dt
     horizon = env.max_episode_length + 1 if max_steps is None else max_steps
@@ -416,6 +440,8 @@ def _run(arm: Arm, opts, env, policy, max_steps: int | None, started: float, log
     }
     if len(traced):
         out["trace"] = _trace_out(trace_rows, traced, step_dt)
+    if draws is not None:
+        out["draws"] = draws
     return out
 
 

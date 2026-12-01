@@ -349,3 +349,17 @@ def test_git_state_is_dirty_for_a_changed_tracked_file_not_for_the_runs_own_untr
     assert bar.git_state(tmp_path)["dirty"] is False
     (tmp_path / "a.py").write_text("x = 2\n")
     assert bar.git_state(tmp_path)["dirty"] is True
+
+
+def test_draws_records_every_environments_randomised_values_that_differ_between_environments(walker_path):
+    """`draws` (step 2b+, docs/wip/LEARNING-ARC-PLAN.md in robotics-lab): the per-environment draws, to compare the environments the
+    walker walks in under a zero command with those it stands in. Only the entries that differ between environments are kept."""
+    result = bar.run_arm(Arm(FULL, bar.STAND, num_envs=4, seed=2, draws=True), max_steps=2)
+    d = result["draws"]
+    assert result["arm"]["draws"] is True and {"model", "encoder_bias", "joint_pos", "start"} <= set(d)
+    assert d["model"], "no randomised model field was recorded"
+    for name, f in [*d["model"].items(), ("encoder_bias", d["encoder_bias"]), ("joint_pos", d["joint_pos"])]:
+        assert len(f["values"]) == 4 and all(len(row) == len(f["index"]) for row in f["values"]), name
+        for j in range(len(f["index"])):
+            assert len({row[j] for row in f["values"]}) > 1, f"{name}[{f['index'][j]}] does not vary but was kept"
+    assert "draws" not in bar.run_arm(Arm(FULL, bar.STAND, num_envs=2, seed=2), max_steps=1)
