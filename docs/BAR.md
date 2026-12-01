@@ -1,4 +1,9 @@
-# The recipe bar: measuring navigation policies in the training scenes
+# The training-scene test (code name `bar`): measuring navigation policies in the training scenes
+
+Formerly "the recipe bar" (renamed 2026-12-01 by the operator). The code, the `bar` and `bar-batch` commands, `plans/bar/` and
+the run folders keep the code name `bar`. It measures a policy in the scenes it was trained in, not the lab's: on 2026-12-01 its
+ranking of trained lines disagreed with the lab's (robotics-lab `docs/wip/LEARNING-ARC-PLAN.md`, G2a), so it checks a change
+against its own parent and does not choose between lines.
 
 `src/microduck_nav/bar.py` runs trained navigation policies, and a zero-residual arm, over many paired episodes of a training task under
 chosen deployment conditions. It answers three questions: which of two checkpoints or arms does better (paired, same scenes); how a policy
