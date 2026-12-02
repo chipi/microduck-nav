@@ -187,6 +187,8 @@ def test_export_carries_the_rate_and_lateral_limit(actor, tmp_path):
     path = tmp_path / "meta.onnx"
     export_actor(actor, path, nav_metadata("Mjlab-Nav-Deploy-MicroDuck", 0.1, 0.0))
     assert props(path) == {
+        "robot": "duck",
+        "layer": "local_controller",
         "task": "Mjlab-Nav-Deploy-MicroDuck",
         "policy_step_s": "0.1",
         "lateral_limit": "0.0",

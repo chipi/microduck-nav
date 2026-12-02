@@ -38,8 +38,11 @@ def build_actor(
 
 
 def nav_metadata(task: str, policy_step_s: float, lateral_limit: float) -> dict[str, str]:
-    """What a deployer needs to run the model as it trained: the spacing of its ten history entries and the lateral bound."""
+    """What a deployer needs to run the model as it trained: the spacing of its ten history entries and the lateral bound; and the robot
+    and layer it was trained for, which robotics-lab's loader refuses to run anywhere else (its ADR-0028, decision 3)."""
     return {
+        "robot": "duck",
+        "layer": "local_controller",
         "task": task,
         "policy_step_s": repr(round(float(policy_step_s), 6)),
         "lateral_limit": repr(round(float(lateral_limit), 6)),
