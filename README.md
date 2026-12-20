@@ -54,6 +54,21 @@ uv run python scripts/walker_speed_table.py --speeds 0.1 0.15 0.2 0.25 0.3 0.4 -
 The walker tests need `~/.cache/duck-sim/policies/current/velstand.onnx` (sha256 `ce894d30...`) or
 `MICRODUCK_WALKER_ONNX`; without it they skip. The file is not committed.
 
+## Handing a model to robotics-lab
+
+robotics-lab runs a trained checkpoint only as a stored version of the duck's profile, named by the ONNX file's sha256
+(its RFC-0044 step 6b and ADR-0028; the `--local-controller`, `--model`, `--model-rate`, `--lateral`, `--floor` and
+`--pivot` flags are removed there). The export's metadata names the robot and the layer; in robotics-lab:
+
+```bash
+outpost-runner model import <model_N.onnx>        # prints the sha256
+outpost-runner profile candidate --robot duck --from <base version> --model <sha256> [--option lateral|floor|pivot]
+outpost-runner challenge <N> ... --profile-version duck=<the version it prints>
+```
+
+The options a model was trained with (lateral, floor, pivot) go in its profile version, not on a command line.
+robotics-evals' `docs/EXPERIMENTS.md` has the whole round.
+
 ## Results
 
 `docs/CHECKS.md` holds each check with its numbers and its PASS, FAIL or BLOCKED. `docs/M1.md` is the GPU run: the exact commands,
