@@ -20,7 +20,9 @@ def main(argv=None) -> int:
     a.num_envs, a.iterations, a.ckpt_every = 2, 1, 1
     t0, error, checks = time.monotonic(), None, {}
     try:
-        log_dir, _ = recipe.run(a)
+        log_dir, stopped = recipe.run(a)
+        if stopped:
+            raise recipe.Failed("the smoke was stopped before it ended")
         with tempfile.TemporaryDirectory(dir=Path.home()) as d:
             name = recipe.publish(log_dir, Path(d))
             import numpy as np

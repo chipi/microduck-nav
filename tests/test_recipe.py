@@ -54,6 +54,43 @@ def test_publish_refuses_and_leaves_nothing(tmp_path, kw, said):
     assert not (tmp_path / "out").exists()
 
 
+@pytest.mark.parametrize("cut", ["model_4.onnx", "model_4.pt"])
+def test_a_stop_during_a_save_keeps_the_last_whole_model_and_a_normal_end_does_not_fall_back(tmp_path, cut):
+    log = logs(tmp_path / "log")
+    whole = (log / cut).read_bytes()
+    (log / cut).write_bytes(whole[: len(whole) // 2])
+    with pytest.raises(recipe.Failed, match="model_4"):
+        recipe.publish(log, tmp_path / "normal")
+    assert not (tmp_path / "normal").exists()
+    assert recipe.publish(log, tmp_path / "stopped", stopped=True) == "model_0.onnx"
+    assert (tmp_path / "stopped" / "model_0.pt").read_bytes() == (log / "model_0.pt").read_bytes()
+
+
+def test_a_stopped_smoke_does_not_pass(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.syspath_prepend(str(ROOT / "recipe"))
+    import smoke
+
+    monkeypatch.setattr(smoke.recipe, "run", lambda a: (logs(tmp_path / "log"), True))
+    assert smoke.main(["--out", str(tmp_path / "out"), *ARGS]) == 1
+    said = json.loads((tmp_path / "out" / "smoke.json").read_text())
+    assert "stopped" in said["error"] and said["checks"] == {"trains_and_saves": False}
+
+
+def test_a_pool_task_without_its_input_is_refused_and_with_it_gets_its_path(tmp_path, monkeypatch, walker_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    a = recipe.options(["--out", str(tmp_path / "out"), *ARGS, "--pool", "ours-v1.jsonl"])
+    monkeypatch.setattr(recipe, "INPUTS", tmp_path)
+    with pytest.raises(recipe.Failed, match="ours-v1.jsonl"):
+        recipe.run(a, walker_path)
+    (tmp_path / "ours-v1.jsonl").write_text("{}")
+    assert recipe.environment(a, walker_path)["MICRODUCK_POOL"] == str(tmp_path / "ours-v1.jsonl")
+    b = recipe.options(["--out", str(tmp_path / "out"), *ARGS])
+    b.task = "Mjlab-Nav-Ours-MicroDuck"
+    with pytest.raises(recipe.Failed, match="needs a pool"):
+        recipe.run(b, walker_path)
+
+
 def test_a_missing_walker_and_a_failed_train_are_failures(tmp_path, monkeypatch, walker_path):
     monkeypatch.setenv("HOME", str(tmp_path))
     a = recipe.options(["--out", str(tmp_path / "out"), *ARGS])
