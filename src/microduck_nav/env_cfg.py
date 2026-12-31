@@ -83,6 +83,7 @@ class NavOptions:
     pool_slots: int = POOL_SLOTS  # R7a: boxes a scene can hold; a pool item with more is skipped and counted
     guards: bool = False  # R7b: the navigator's reflex and cliff stop between the command and the walker, and their cost
     room: bool = False  # M2d: four wall slots round each scene, a room (docs/M2D.md); NVIDIA's layouts only, not with the pool
+    lift_slow: float = 0.0  # M2h: a forward command above 0 and under this reaches the walker as this [m/s]; 0 is off
     episode_s: float = 20.0  # the training episode; M2g: 60 s, where step 2's harness saw 60 to 81 % of the arrivals after 20 s
 
 
@@ -199,6 +200,7 @@ def make_nav_env_cfg(opts: NavOptions | None = None, play: bool = False) -> Mana
             entity_name="robot",
             walker_onnx=opts.walker_onnx,
             limits=(0.35, opts.lateral_limit, 0.75),
+            lift_slow=opts.lift_slow,
             policy_decimation=opts.policy_decimation,
             deploy_hold=opts.deploy_hold,
             guards=opts.guards,

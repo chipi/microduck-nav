@@ -20,7 +20,7 @@ from mjlab.managers.action_manager import ActionTerm, ActionTermCfg
 
 from microduck_nav.field import yaw_of
 from microduck_nav.guards import GuardLayer
-from microduck_nav.residual_action import ResidualCommand
+from microduck_nav.residual_action import ResidualCommand, lifted
 from microduck_nav.tick_history import TOF_HISTORY, TickHistory
 from microduck_nav.walker import Walker
 
@@ -54,6 +54,8 @@ class NavigationActionCfg(ActionTermCfg):
     rate_scale: tuple[float, float, float] = (0.35, 0.12, 0.75)  # command_rate's normaliser; not the limits, which may be 0
     guards: bool = False  # the navigator's reflex and cliff stop between the command and the walker (guards.py): on for the R7 tasks
 
+    lift_slow: float = 0.0  # m/s: a forward command above 0 and under this reaches the walker as this; 0 sends every command as it is
+
     def build(self, env) -> "NavigationAction":
         return NavigationAction(self, env)
 
@@ -81,6 +83,8 @@ class NavigationAction(ActionTerm):
         # a tick is the steps one action is held for: policy_decimation (a model trained at 10 Hz, its observation one entry per tick) or
         # deploy_hold (a 50 Hz-trained model run at the navigator's tick, its observation unchanged); at most one is above 1
         self.period = max(self.decimation, self.hold)
+        if cfg.lift_slow and cfg.guards:
+            raise ValueError("lift_slow with guards: a stop they send would have to stay a stop, and nothing here says which commands are theirs")
         # the residual runs once per policy tick, so its slew moves a tick's worth: the navigator's ResidualCommand(dt = tick_s)
         self.residual = ResidualCommand(
             self.num_envs, env.step_dt * self.period, cfg.limits, cfg.slew, cfg.max_age, cfg.max_lateral_ratio, self.device
@@ -108,7 +112,7 @@ class NavigationAction(ActionTerm):
 
     @property
     def velocity_commands(self) -> torch.Tensor:
-        """The command actually delivered to the walker [m/s, m/s, rad/s]."""
+        """The policy's command after the residual (and the guards) [m/s, m/s, rad/s]: what the walker gets, before `lift_slow`."""
         return self.residual.previous
 
     @property
@@ -138,7 +142,7 @@ class NavigationAction(ActionTerm):
             for flag in (self.guard_event, self.guard_reflex, self.guard_cliff):
                 flag.zero_()  # an intervention is one tick's: the held steps of the tick do not pay again
         self._phase = (self._phase + 1) % self.period
-        command = self._command
+        command = lifted(self._command, self.cfg.lift_slow) if self.cfg.lift_slow else self._command
         proprio = env.obs_buf[WALKER_GROUP]
         walker_out = self.walker(self.walker_observation(proprio.float(), command))
         self._last_walker.copy_(walker_out)

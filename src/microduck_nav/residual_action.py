@@ -6,6 +6,15 @@ from __future__ import annotations
 import torch
 
 
+def lifted(command: torch.Tensor, slowest: float) -> torch.Tensor:
+    """What the walker gets for a command: a forward speed above 0 and under `slowest` [m/s] raised to it, the rest as it is; a new tensor. The walker marches on the spot under it.
+    The policy goes on from its own command, not from this one, or it could never slow to a stop (robotics-lab's learned.py, option `floor`)."""
+    vx = command[:, 0]
+    out = command.clone()
+    out[:, 0] = torch.where((vx > 0.0) & (vx < slowest), torch.full_like(vx, slowest), vx)
+    return out
+
+
 class ResidualCommand:
     """Velocity command = request + residual, bounded, never faster than the request, slew-limited.
 

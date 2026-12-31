@@ -58,6 +58,7 @@ EXPERIMENT_TASK = {
     "microduck_nav_10hz": "Mjlab-Nav-10Hz-MicroDuck",
     "microduck_nav_nolateral": "Mjlab-Nav-NoLateral-MicroDuck",
     "microduck_nav_10hz_long": "Mjlab-Nav-10Hz-Long-MicroDuck",
+    "microduck_nav_lift": "Mjlab-Nav-Lift-MicroDuck",
 }
 
 
